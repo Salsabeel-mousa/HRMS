@@ -4,6 +4,7 @@ from .interview_question_set_views import get_interview_question_set
 from .job_position_views import create_job_position
 from .resume_views import upload_resume
 from .screening_result_views import get_screening_result
+from .whatsapp import TwilioWhatsAppWebhookView
 
 __all__ = [
     "create_candidate",
@@ -12,4 +13,5 @@ __all__ = [
     "get_interview_question_set",
     "get_screening_result",
     "upload_resume",
+    "TwilioWhatsAppWebhookView",
 ]

@@ -1,26 +1,42 @@
 """
-Django settings for the AI HR Management System (AI-HRMS).
+Django settings for the AI HR Management System (AI-HRMS) project.
 
-Environment-specific values (secret key, debug flag, database credentials)
-are read from a `.env` file with python-decouple. See `example.env`.
+Configuration values that change between environments (secret key, database
+credentials, OpenAI keys, etc.) are loaded from a `.env` file using
+`python-decouple`. This keeps secrets out of source control.
 """
+
 from pathlib import Path
+import os
 
-from decouple import Csv, config
+from decouple import Csv
 
+from decouple import config
+
+# Build paths inside the project like this: BASE_DIR / 'subdir'.
 BASE_DIR = Path(__file__).resolve().parent.parent
 
 
 # ---------------------------------------------------------------------------
-# Core security / debug
+# Core security / debug settings
 # ---------------------------------------------------------------------------
-SECRET_KEY = config("SECRET_KEY")
-DEBUG = config("DEBUG", default=False, cast=bool)
-ALLOWED_HOSTS = config("ALLOWED_HOSTS", default="localhost,127.0.0.1", cast=Csv())
+# SECURITY WARNING: keep the secret key used in production secret!
+SECRET_KEY = config(
+    "SECRET_KEY",
+    default="django-insecure-change-me-in-production",
+)
 
+# SECURITY WARNING: don't run with debug turned on in production!
+DEBUG = config("DEBUG", default=True, cast=bool)
+
+# Comma-separated list of hosts, e.g. "localhost,127.0.0.1"
+#ALLOWED_HOSTS = config("ALLOWED_HOSTS", default="*").split(",")
+ALLOWED_HOSTS = config("ALLOWED_HOSTS", 
+                       default="localhost,127.0.0.1", 
+                       cast=Csv())
 
 # ---------------------------------------------------------------------------
-# Applications
+# Application definition
 # ---------------------------------------------------------------------------
 INSTALLED_APPS = [
     "django.contrib.admin",
@@ -31,7 +47,7 @@ INSTALLED_APPS = [
     "django.contrib.staticfiles",
     # Third-party
     "rest_framework",
-    # Local
+    # Local apps
     "core",
 ]
 
@@ -68,29 +84,21 @@ ASGI_APPLICATION = "config.asgi.application"
 
 # ---------------------------------------------------------------------------
 # Database (PostgreSQL)
-# Set USE_SQLITE=True in .env only for a quick local try-out without Postgres.
 # ---------------------------------------------------------------------------
-if config("USE_SQLITE", default=False, cast=bool):
-    DATABASES = {
-        "default": {
-            "ENGINE": "django.db.backends.sqlite3",
-            "NAME": BASE_DIR / "db.sqlite3",
-        }
+DATABASES = {
+    "default": {
+        "ENGINE": "django.db.backends.postgresql",
+        "NAME": config("DATABASE_NAME"),
+        "USER": config("DATABASE_USER"),
+        "PASSWORD": config("DATABASE_PASSWORD"),
+        "HOST": config("DATABASE_HOST", default="localhost"),
+        "PORT": config("DATABASE_PORT", default="5432"),
+        "OPTIONS": {
+            # Point PostgreSQL at a specific schema if one is provided.
+            "options": f"-c search_path={config('DATABASE_SCHEMA', default='public')}"
+        },
     }
-else:
-    DATABASES = {
-        "default": {
-            "ENGINE": "django.db.backends.postgresql",
-            "NAME": config("DATABASE_NAME"),
-            "USER": config("DATABASE_USER"),
-            "PASSWORD": config("DATABASE_PASSWORD"),
-            "HOST": config("DATABASE_HOST", default="localhost"),
-            "PORT": config("DATABASE_PORT", default="5432"),
-            "OPTIONS": {
-                "options": f"-c search_path={config('DATABASE_SCHEMA', default='public')}"
-            },
-        }
-    }
+}
 
 
 # ---------------------------------------------------------------------------
@@ -117,11 +125,11 @@ USE_TZ = True
 # Static & media files
 # ---------------------------------------------------------------------------
 STATIC_URL = "static/"
-STATIC_ROOT = BASE_DIR / "static"
+STATIC_ROOT = os.path.join(BASE_DIR, "static")
 
 # Uploaded resumes are stored under MEDIA_ROOT/resumes/
 MEDIA_URL = "media/"
-MEDIA_ROOT = BASE_DIR / "media"
+MEDIA_ROOT = os.path.join(BASE_DIR, "media")
 
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 
@@ -140,3 +148,24 @@ REST_FRAMEWORK = {
         "rest_framework.parsers.FormParser",
     ],
 }
+
+
+# ---------------------------------------------------------------------------
+# OpenAI / LLM configuration
+# ---------------------------------------------------------------------------
+# The AI agents (built with CrewAI) use OpenAI as their underlying LLM.
+OPENAI_API_KEY = config("OPENAI_API_KEY")
+OPENAI_MODEL = config("OPENAI_MODEL", default="gpt-4o-mini")
+OPENAI_DEFAULT_TEMPERATURE = config("OPENAI_DEFAULT_TEMPERATURE", default=0.3, cast=float)
+
+
+OPENAI_MAX_RETRIES = config("OPENAI_MAX_RETRIES", default=3, cast=int)
+OPENAI_DEFAULT_ERROR_MESSAGE = config(
+    "OPENAI_DEFAULT_ERROR_MESSAGE",
+    default="I'm sorry, I'm having trouble connecting right now. Please try again in a moment.",
+)
+
+TWILIO_ACCOUNT_SID=config("TWILIO_ACCOUNT_SID", )
+TWILIO_AUTH_TOKEN=config("TWILIO_AUTH_TOKEN", )
+TWILIO_WHATSAPP_FROM=config("TWILIO_WHATSAPP_FROM", )
+TWILIO_VALIDATE_REQUESTS=config("TWILIO_VALIDATE_REQUESTS", )
