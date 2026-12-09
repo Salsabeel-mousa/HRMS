@@ -2,8 +2,17 @@ from django.db import IntegrityError
 from rest_framework import status
 from rest_framework.decorators import api_view
 from rest_framework.response import Response
+from core.models import Department
 
 from core.serializers import DepartmentSerializer
+
+#..
+@api_view(["GET", "POST"])
+def create_department(request):
+    """GET, POST /api/departments/"""
+    if request.method == "GET":
+        departments = Department.objects.all()
+        return Response(DepartmentSerializer(departments, many=True).data)
 
 
 # HRMS-113 — Create Department

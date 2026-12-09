@@ -40,22 +40,20 @@ class TwilioWhatsAppWebhookView(View):
 
 
      def post(self, request, *args, **kwargs):
-         message_text=request.POST.get("Body","")
-         from_number=request.POST.get("From","")
-         parsed = WhatsAppService.parse(message_text)
-         can_reply_later=WhatsAppService.can_send() and from_number
-         if WhatsAppService.is_slow(parsed) and can_reply_later:
-                threading.Thread(
-                target=run_pipeline_in_background,
-                args=(from_number, parsed),
-                daemon=True,
-            ).start()
-         
+      message_text = request.POST.get("Body", "")
+      from_number = request.POST.get("From", "")
+      parsed = WhatsAppService.parse(message_text)
+      can_reply_later = WhatsAppService.can_send() and from_number
+      if WhatsAppService.is_slow(parsed) and can_reply_later:
+         threading.Thread(
+             target=run_pipeline_in_background,
+             args=(from_number, parsed),
+             daemon=True,
+         ).start()
          return build_twiml_reply(
-                " Screening started. I'll send the report and interview "
-                "questions here in a moment."
-            )
+             "⏳ Screening started. I'll send the report and interview "
+             "questions here in a moment."
+         )
 
-     
-         reply_text = WhatsAppService.handle(parsed)
-         return build_twiml_reply(reply_text)
+      reply_text = WhatsAppService.handle(parsed)
+      return build_twiml_reply(reply_text)
