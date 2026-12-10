@@ -2,29 +2,23 @@ from django.db import IntegrityError
 from rest_framework import status
 from rest_framework.decorators import api_view
 from rest_framework.response import Response
-from core.models import Department
 
+from core.models import Department
 from core.serializers import DepartmentSerializer
 
-#..
+
 @api_view(["GET", "POST"])
 def create_department(request):
-    """GET, POST /api/departments/"""
+    """GET (list) and POST (create)."""
     if request.method == "GET":
         departments = Department.objects.all()
         return Response(DepartmentSerializer(departments, many=True).data)
 
-
-# HRMS-113 — Create Department
-@api_view(["POST"])
-def create_department(request):
-    """POST /api/departments/"""
     serializer = DepartmentSerializer(data=request.data)
     serializer.is_valid(raise_exception=True)
     try:
         serializer.save()
     except IntegrityError:
-        # Safety net if two identical requests arrive at the same time.
         return Response(
             {"detail": "A department with this name already exists."},
             status=status.HTTP_400_BAD_REQUEST,

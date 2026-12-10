@@ -85,20 +85,28 @@ ASGI_APPLICATION = "config.asgi.application"
 # ---------------------------------------------------------------------------
 # Database (PostgreSQL)
 # ---------------------------------------------------------------------------
-DATABASES = {
-    "default": {
-        "ENGINE": "django.db.backends.postgresql",
-        "NAME": config("DATABASE_NAME"),
-        "USER": config("DATABASE_USER"),
-        "PASSWORD": config("DATABASE_PASSWORD"),
-        "HOST": config("DATABASE_HOST", default="localhost"),
-        "PORT": config("DATABASE_PORT", default="5432"),
-        "OPTIONS": {
-            # Point PostgreSQL at a specific schema if one is provided.
-            "options": f"-c search_path={config('DATABASE_SCHEMA', default='public')}"
-        },
+if config("USE_SQLITE", default=False, cast=bool):
+    DATABASES = {
+        "default": {
+            "ENGINE": "django.db.backends.sqlite3",
+            "NAME": BASE_DIR / "db.sqlite3",
+        }
     }
-}
+else:
+    DATABASES = {
+        "default": {
+            "ENGINE": "django.db.backends.postgresql",
+            "NAME": config("DATABASE_NAME"),
+            "USER": config("DATABASE_USER"),
+            "PASSWORD": config("DATABASE_PASSWORD"),
+            "HOST": config("DATABASE_HOST", default="localhost"),
+            "PORT": config("DATABASE_PORT", default="5432"),
+            "OPTIONS": {
+                # Point PostgreSQL at a specific schema if one is provided.
+                "options": f"-c search_path={config('DATABASE_SCHEMA', default='public')}"
+            },
+        }
+    }
 
 
 # ---------------------------------------------------------------------------
@@ -169,3 +177,7 @@ TWILIO_ACCOUNT_SID=config("TWILIO_ACCOUNT_SID", )
 TWILIO_AUTH_TOKEN=config("TWILIO_AUTH_TOKEN", )
 TWILIO_WHATSAPP_FROM=config("TWILIO_WHATSAPP_FROM", )
 TWILIO_VALIDATE_REQUESTS = config("TWILIO_VALIDATE_REQUESTS", default=False, cast=bool)
+
+# Needed behind ngrok or any HTTPS proxy, so the Twilio signature check
+# sees the same https:// URL that Twilio signed.
+SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")

@@ -1,6 +1,7 @@
 import threading 
+from django.conf import settings
 from django.db import close_old_connections
-from django.http import HttpResponse
+from django.http import HttpResponse, HttpResponseForbidden
 from django.utils.decorators import method_decorator
 from django.views import View
 from django.views.decorators.csrf import csrf_exempt
@@ -32,28 +33,45 @@ def run_pipeline_in_background(to_number: str, parsed) -> None:
     finally:
         close_old_connections()
 
+def is_from_twilio(request) -> bool:
+    """Check the X-Twilio-Signature header (can be turned off for local tests)."""
+    if not settings.TWILIO_VALIDATE_REQUESTS:
+        return True
+
+    from twilio.request_validator import RequestValidator
+
+    validator = RequestValidator(settings.TWILIO_AUTH_TOKEN)
+    return validator.validate(
+        request.build_absolute_uri(),
+        request.POST.dict(),
+        request.headers.get("X-Twilio-Signature", ""),
+    )
+
+
 @method_decorator(csrf_exempt, name="dispatch")
 class TwilioWhatsAppWebhookView(View):
-     def get(self, request, *args, **kwargs):
-
+    def get(self, request, *args, **kwargs):
         return HttpResponse("WhatsApp webhook is live. Set this URL in Twilio.")
 
+    def post(self, request, *args, **kwargs):
+        if not is_from_twilio(request):
+            return HttpResponseForbidden("Invalid Twilio signature.")
 
-     def post(self, request, *args, **kwargs):
-      message_text = request.POST.get("Body", "")
-      from_number = request.POST.get("From", "")
-      parsed = WhatsAppService.parse(message_text)
-      can_reply_later = WhatsAppService.can_send() and from_number
-      if WhatsAppService.is_slow(parsed) and can_reply_later:
-         threading.Thread(
-             target=run_pipeline_in_background,
-             args=(from_number, parsed),
-             daemon=True,
-         ).start()
-         return build_twiml_reply(
-             "⏳ Screening started. I'll send the report and interview "
-             "questions here in a moment."
-         )
+        message_text = request.POST.get("Body", "")
+        from_number = request.POST.get("From", "")
+        parsed = WhatsAppService.parse(message_text)
+        can_reply_later = WhatsAppService.can_send() and from_number
 
-      reply_text = WhatsAppService.handle(parsed)
-      return build_twiml_reply(reply_text)
+        if WhatsAppService.is_slow(parsed) and can_reply_later:
+            threading.Thread(
+                target=run_pipeline_in_background,
+                args=(from_number, parsed),
+                daemon=True,
+            ).start()
+            return build_twiml_reply(
+                "⏳ Screening started. I'll send the report and interview "
+                "questions here in a moment."
+            )
+
+        reply_text = WhatsAppService.handle(parsed)
+        return build_twiml_reply(reply_text)

@@ -108,11 +108,10 @@ class PipelineService:
             .order_by("-generated_at")
             .first()
         )
+        # Only the questions that belong to this screening, never older ones.
         questions = (
-            InterviewQuestionSet.objects.filter(
-                candidate=candidate, job_position=job_position
-            )
-            .order_by("-generated_at")
-            .first()
+            InterviewQuestionSet.objects.filter(screening_result=screening).first()
+            if screening
+            else None
         )
         return screening, questions

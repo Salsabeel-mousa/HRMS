@@ -26,7 +26,7 @@ class HrPipelineFlow(Flow[HRPipelineState]):
         try:
             self.state.screening_output = parse_json_output(result.raw)
         except json.JSONDecodeError as exc:
-            self.state.screening_output = {"error": "Invalid JSON returned by screen resume agent"}
+            raise ValueError("The screening agent returned an invalid response.") from exc
         return self.state.screening_output
 
 #..
@@ -60,7 +60,7 @@ class HrPipelineFlow(Flow[HRPipelineState]):
         try:
             self.state.interview_output = parse_json_output(result.raw)
         except json.JSONDecodeError as exc:
-            self.state.interview_output = {"error": "Invalid JSON returned by interview agent"}
+            raise ValueError("The interview agent returned an invalid response.") from exc
         return self.state.interview_output
 
 
@@ -128,7 +128,11 @@ class HrPipelineFlow(Flow[HRPipelineState]):
             raw_report=report
         )
 
-        questions = self.state.interview_output or {}
+        # Rejected candidates get no interview questions.
+        if not self.state.interview_output:
+            return screening, None
+
+        questions = self.state.interview_output
         question_set = InterviewQuestionSet.objects.create(
             candidate=candidate,
             job_position=job_position,
